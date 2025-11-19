@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+
+{% block title %}Home - Tweeter{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="header">
+        <h1>🐦 Tweeter</h1>
+        <div class="user-info">
+            <span class="username">@{{ session.username }}</span>
+            <a href="{{ url_for('logout') }}" class="btn btn-secondary">Logout</a>
+        </div>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="flash {{ category }}">{{ message }}</div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <div class="card">
+        <h3 style="margin-bottom: 20px; color: #333;">What's happening?</h3>
+        <form method="POST" action="{{ url_for('create_tweet') }}">
+            <div class="form-group">
+                <textarea name="content" placeholder="Share your thoughts..." maxlength="280" required></textarea>
+            </div>
+            <button type="submit" class="btn">Tweet</button>
+        </form>
+    </div>
+
+    <div>
+        <h3 style="color: white; margin-bottom: 15px;">Timeline</h3>
+        {% if tweets %}
+            {% for tweet in tweets %}
+                <div class="tweet">
+                    {% if tweet.is_repost %}
+                        <div class="repost-badge">🔁 Reposted by @{{ tweet.username }}</div>
+                    {% endif %}
+                    
+                    <div class="tweet-header">
+                        <div>
+                            <span class="tweet-author">@{{ tweet.original_username if tweet.is_repost else tweet.username }}</span>
+                        </div>
+                        <div style="display: flex; gap: 10px; align-items: center;">
+                            <span class="tweet-time">{{ tweet.created_at }}</span>
+                            {% if tweet.user_id == session.user_id %}
+                                <form method="POST" action="{{ url_for('delete_tweet', tweet_id=tweet.id) }}" style="margin: 0;">
+                                    <button type="submit" class="btn btn-danger btn-small" onclick="return confirm('Are you sure you want to delete this tweet?')">Delete</button>
+                                </form>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                    <div class="tweet-content">{{ tweet.original_content if tweet.is_repost else tweet.content }}</div>
+                    
+                    <div class="tweet-actions">
+                        <button class="action-btn {% if tweet.user_liked %}liked{% endif %}" onclick="likeTweet({{ tweet.id }}, this)">
+                            <span>{% if tweet.user_liked %}❤️{% else %}🤍{% endif %}</span>
+                            <span class="like-count">{{ tweet.like_count }}</span>
+                        </button>
+                        
+                        <a href="{{ url_for('view_tweet', tweet_id=tweet.id) }}" class="action-btn" style="text-decoration: none;">
+                            <span>💬</span>
+                            <span>{{ tweet.comment_count }}</span>
+                        </a>
+                        
+                        {% if not tweet.is_repost %}
+                            <form method="POST" action="{{ url_for('repost_tweet', tweet_id=tweet.id) }}" style="margin: 0;">
+                                <button type="submit" class="action-btn">
+                                    <span>🔁</span>
+                                    <span>Repost</span>
+                                </button>
+                            </form>
+                        {% endif %}
+                    </div>
+                </div>
+            {% endfor %}
+        {% else %}
+            <div class="card">
+                <p style="text-align: center; color: #999;">No tweets yet. Be the first to tweet!</p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+function likeTweet(tweetId, button) {
+    fetch('/like_tweet/' + tweetId, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        const icon = button.querySelector('span:first-child');
+        const count = button.querySelector('.like-count');
+        
+        if (data.liked) {
+            button.classList.add('liked');
+            icon.textContent = '❤️';
+        } else {
+            button.classList.remove('liked');
+            icon.textContent = '🤍';
+        }
+        
+        count.textContent = data.like_count;
+    });
+}
+</script>
+{% endblock %}
